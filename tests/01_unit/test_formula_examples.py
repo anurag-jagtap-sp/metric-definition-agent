@@ -7,7 +7,7 @@ import pytest
 import yaml
 from pydantic import BaseModel, model_validator
 
-FIXTURES = Path(__file__).parent / "fixtures"
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 TEMPLATE = FIXTURES / "formula_examples.template.yaml"
 LOCAL = FIXTURES / "formula_examples.local.yaml"
 

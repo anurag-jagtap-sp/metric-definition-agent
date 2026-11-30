@@ -70,7 +70,7 @@ flowchart LR
   - CODEOWNERS for metric owners per domain
   - required CI status checks (added in Phase 2)
   - the bot account excluded from approving its own PRs
-- Create `metric-agent/` (agent code) and `semantic-layer/` (dbt project with metric YAML).
+- Create the repo structure, following `gemini-enterprise-agents-2`: `agents/` (one folder per ADK agent), `tools/` (shared ADK tools), `metric_agent/` (pipeline library), `semantic-layer/` (dbt project with metric YAML), `doc/` and `tests/{01_unit,02_integration,03_eval}`.
 
 **Stack:** GitHub, dbt-core, dbt-duckdb, MetricFlow, Pydantic, Python 3.12, `uv`.
 

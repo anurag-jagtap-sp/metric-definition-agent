@@ -18,19 +18,29 @@ There is no hand-written reference set. The reviewer judges correctness, and eve
 
 ## Status
 
-Phase 0 (scope and foundations). See [docs/development-plan.md](docs/development-plan.md) for phases, stack and scope, and [docs/Metric_Definition_Agent_Development_Phases.pptx](docs/Metric_Definition_Agent_Development_Phases.pptx) for the presentation.
+Phase 0 (scope and foundations). See [doc/development-plan.md](doc/development-plan.md) for phases, stack and scope, and [doc/presentations](doc/presentations) for the decks.
 
 ## Layout
 
+Follows the conventions of `gemini-enterprise-agents-2`: one folder per agent under `agents/`, shared ADK tools in `tools/`, documentation in `doc/`, tests split by type.
+
 ```text
-metric-agent/metric_agent/   Python package (import name metric_agent)
-  ingest/ detect/ store/ tools/ authoring/ models/ consumer/ runtime/
+agents/
+  metric_authoring_agent/    Phase 2: drafts YAML and opens PRs (agent.py with root_agent)
+  metric_consumer_agent/     Phase 3: answers questions through governed metric tools
+tools/                       ADK function tools shared by the agents
+metric_agent/                pipeline library (import name metric_agent)
+  ingest/ detect/ store/     Phase 1: Confluence ingestion, formula detection, state store
+  authoring/ models/         Phase 2: validators, Pydantic models, YAML renderer, PR publisher
+  runtime/                   Phase 3: manifest loading, metric DAG, query engine
   config.py                  settings from .env
   cli.py                     `metric-agent` command
 semantic-layer/              dbt project (dbt-core, dbt-duckdb, MetricFlow); approved YAML in models/
-tests/                       pytest; fixtures/ holds the formula detector test cases
+tests/
+  01_unit/ 02_integration/ 03_eval/
+  fixtures/                  formula detector test cases
+doc/                         development plan and presentations
 .github/                     CODEOWNERS and the PR template with the reviewer checklist
-docs/                        plan and presentation
 ```
 
 ## Setup
