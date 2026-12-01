@@ -1,0 +1,58 @@
+# Annotated MetricFlow template for one source table and its metrics (house schema).
+# Generic example only: no Confluence content, so it is safe in the public repo.
+# Approved definitions live in semantic-layer/models/; this file is never parsed by dbt.
+# See doc/house-schema.md for every rule and which checks enforce it.
+
+semantic_models:
+  - name: invoices
+    description: One row per issued invoice, with line amounts already summed.   # SM-06: required
+    model: ref('invoices')            # the dbt model (a view over the authorized BigQuery view)
+    defaults:
+      agg_time_dimension: invoice_date
+
+    entities:                         # SM-02 / SM-03: one primary key, plus a foreign key per join
+      - name: invoice
+        type: primary                 # must be unique; confirmed by a data check on the real table
+        expr: invoice_id
+      - name: customer
+        type: foreign                 # joins to the semantic model whose primary entity is `customer`
+        expr: customer_id
+
+    dimensions:
+      - name: invoice_date
+        type: time
+        type_params:
+          time_granularity: day
+        description: Calendar date the invoice was issued (calendar year, not fiscal).   # SM-05
+      - name: region
+        type: categorical
+        expr: billing_region
+        description: Region the customer is billed in.
+        config:
+          meta:
+            synonyms: ["territory", "geo"]       # SM-07: business vocabulary, reviewed
+
+    measures:                         # SM-04: exclusions every consumer must apply live in `expr`
+      - name: net_invoiced_amount
+        description: Invoiced amount minus refunds, in USD, excluding internal test accounts.
+        agg: sum
+        expr: "CASE WHEN is_internal_test THEN 0 ELSE amount_usd - refund_usd END"
+
+metrics:
+  - name: net_revenue
+    label: Net revenue
+    description: Invoiced amount minus refunds, in USD, excluding internal test accounts.
+    type: simple
+    type_params:
+      measure: net_invoiced_amount
+    config:
+      meta:
+        owner: "<team or person accountable for this metric>"      # SM-08: required
+        status: draft                                              # draft until merged, then approved
+        domain: "<business domain, e.g. finance>"
+        synonyms: ["revenue", "net sales"]
+        formula_text: "<exact formula quoted from the source page>"   # verified verbatim by CI
+        sources:                                                   # at least one; one per cited page
+          - url: "<source page URL>"
+            page_version: 1
+            quote: "<exact text quoted from that page version>"

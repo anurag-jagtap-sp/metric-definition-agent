@@ -102,8 +102,8 @@ flowchart LR
 | HTML to markdown | `markdownify`, `BeautifulSoup` |
 | SOP parsing | `docling` |
 | Embeddings | Gemini embedding model via `google-genai` |
-| State store | SQLite with `sqlite-vec` |
-| Keyword search | SQLite FTS5 |
+| State store | Cloud SQL for PostgreSQL (`adk-ai-interns`) with `pgvector` |
+| Keyword search | PostgreSQL full-text search (`tsvector`) |
 
 **Exit criteria:**
 - All in-scope pages are ingested with their versions.
@@ -183,7 +183,7 @@ Research and formatting are separate agents because an ADK agent with `output_sc
   - primary-key uniqueness
   - join cardinality matches declarations
   - fan-out test (totals unchanged after joins)
-  - **reconciliation** against numbers stated in Confluence or dashboards, for metrics where a page gives a reported figure; other metrics skip this check
+  - **reconciliation** against numbers stated in Confluence or dashboards, for metrics where a page gives a reported figure; other metrics skip this check. Out of scope while the POC uses only the synthetic dataset, whose values match no reported figure.
 - Add `preview_metric` to the Phase 2 `ValidatorStep` so drafts with a reported figure are reconciled before a PR opens.
 - If CI runs data checks, it authenticates to GCP with Workload Identity Federation (no stored service-account keys).
 
@@ -196,14 +196,14 @@ Research and formatting are separate agents because an ADK agent with `output_sc
   - No raw SQL tool.
   - Identifier and PII columns (for example `customer_id`, `email`) are never declared as dimensions, so they cannot be grouped by.
   - Refuses or asks for clarification when a requested metric or dimension doesn't exist.
-- Optional FastAPI wrapper (`GET /metrics`, `GET /metrics/{name}`, `POST /query`) if non-ADK clients need access.
+- FastAPI wrapper (`GET /metrics`, `GET /metrics/{name}`, `POST /query`) on Cloud Run for the consumer agent's clients. Required. How the endpoints authenticate is open (section 11).
 - Consumer evaluation: business questions written from the approved metrics, with expected metric, dimensions, and result, run with `adk eval`.
 
-**Stack:** dbt-core, MetricFlow, dbt-duckdb, dbt-bigquery, NetworkX, Google ADK, Gemini, FastAPI (optional), GitHub Actions artifacts or GCS.
+**Stack:** dbt-core, MetricFlow, dbt-duckdb, dbt-bigquery, NetworkX, Google ADK, Gemini, FastAPI, GitHub Actions artifacts or GCS.
 
 **Exit criteria:**
 - Every approved metric is queryable through `query_metric`.
-- Reconciliation passes for every approved metric that has a reported figure.
+- Reconciliation passes for every approved metric that has a reported figure (not measured in the POC; see the synthetic-data decision in section 11).
 - The consumer agent answers the evaluation questions using only governed metrics.
 
 ## 5. BigQuery data access and security
@@ -238,8 +238,8 @@ BigQuery is the warehouse. DuckDB is used only for local development and unit te
 | Warehouse | BigQuery (authorized views, policy tags, bytes-billed caps); DuckDB for local development and unit tests |
 | Sources | `atlassian-python-api`, `markdownify`, `docling` |
 | Layer 1: authoring | GitHub, dbt project with MetricFlow YAML, Pydantic, `ruamel.yaml`, PyGithub, CODEOWNERS, branch protection |
-| Layer 2: runtime | `semantic_manifest.json`, MetricFlow, DuckDB and BigQuery, NetworkX DAG, ADK metric tools, FastAPI (optional) |
-| State store | SQLite + `sqlite-vec` |
+| Layer 2: runtime | `semantic_manifest.json`, MetricFlow, DuckDB and BigQuery, NetworkX DAG, ADK metric tools, FastAPI |
+| State store | Cloud SQL for PostgreSQL + `pgvector` (keyword search with `tsvector`) |
 | CI/CD | GitHub Actions: schema, citation, compile, data checks, reconciliation |
 | Review UI | GitHub PRs |
 
@@ -264,7 +264,7 @@ There is no hand-written reference set. Quality is measured from the checks and 
 - **Citation validity:** share of quotes present in their source (target 100%).
 - **CI pass rate:** share of drafts that pass all validators on first submission.
 - **Critic flags:** mismatches between quoted formula and expression, and how many reviewers confirmed.
-- **Reconciliation pass rate:** for metrics with a reported figure.
+- **Reconciliation pass rate:** for metrics with a reported figure (not measured in the POC, which uses only synthetic data).
 - **Reviewer outcomes:** approved unchanged, approved with edits (and edit distance), re-draft requested, rejected, with the reason.
 
 **Regression set built from approvals**
@@ -328,17 +328,23 @@ These phases are out of scope for the POC. Bring them back when the trigger appl
 
 **Decided**
 - Confluence spaces: IT, BT, REVOPS, CSO (Salesforce revenue and billing formulas such as ACV and ARR).
-- Formula detector examples quote internal pages, so they stay in a gitignored local fixtures file until the GitHub repository is private.
+- The GitHub repository stays public. No Confluence content is committed: the formula detector examples, which quote internal pages, stay outside git in a gitignored local fixtures file.
 - Warehouse: BigQuery, with DuckDB for local development and unit tests; schema tools use BigQuery from Phase 2.
-- Gemini access: Vertex AI in the same GCP project as BigQuery.
+- POC data: only the synthetic dataset `adk-ai-interns.salesforce_arr_demo` (four Salesforce-shaped tables, generated without reading warehouse rows). Reconciliation against real reported figures is out of scope for the POC.
+- Google services: everything runs in the GCP project `adk-ai-interns`, as the service account `adk-training-app@adk-ai-interns.iam.gserviceaccount.com`. Its existing roles are kept, including project-wide `storage.admin` and access to all secrets (accepted risk). It also needs `roles/cloudsql.client` and `roles/cloudsql.instanceUser` for the state store.
+- Gemini access: Vertex AI in `adk-ai-interns`, the same project as BigQuery.
+- State store: Cloud SQL for PostgreSQL in `adk-ai-interns`, with `pgvector` and `tsvector` full-text search. It replaces SQLite, `sqlite-vec` and FTS5. The POC lead creates the instance.
+- Confluence: pages are ingested once through the Confluence REST API with an API token (read access of the token owner). The POC does not re-sync. The POC lead decided Confluence page text may be sent to Gemini through Vertex AI.
+- Bot account: a dedicated GitHub bot account with write access (not admin) opens PRs. It cannot approve or merge. The POC lead creates it, and its token is kept in Secret Manager.
+- Consumer agent: the FastAPI wrapper is required.
 - Target format: MetricFlow.
 - Review surface: GitHub PRs only (no Streamlit).
 
 **Open**
-- Domain owners for CODEOWNERS (currently the POC lead only).
-- Private GitHub hosting (SailPoint organization or GitHub Pro) with branch protection, before any Confluence content is committed.
-- GCP project, in-scope datasets, and whether a staging dataset exists for data checks.
-- Security sign-off: may aggregated metric results reach Vertex AI Gemini? Which datasets and columns are PII or confidential?
+- Domain owners for CODEOWNERS (currently the POC lead and Sushil on all paths; to be confirmed afterwards).
+- Formal security / data-governance sign-off for sending Confluence page text to Gemini (decided by the POC lead; no written sign-off yet).
+- Cloud SQL instance name and region (the instance does not exist yet).
+- Whether prompt and response content is captured in traces (`OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT`).
+- How the FastAPI wrapper authenticates callers (Cloud Run IAM, Identity-Aware Proxy, or API keys).
 - Per-query `maximum_bytes_billed` cap, daily quota, and minimum group size.
 - Whether CI gets BigQuery access (via Workload Identity Federation) to run data checks.
-- Whether the consumer agent needs the optional FastAPI wrapper.

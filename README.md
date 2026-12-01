@@ -39,7 +39,7 @@ semantic-layer/              dbt project (dbt-core, dbt-duckdb, MetricFlow); app
 tests/
   01_unit/ 02_integration/ 03_eval/
   fixtures/                  formula detector test cases
-doc/                         development plan and presentations
+doc/                         development plan, house schema (and its template), presentations
 .github/                     CODEOWNERS and the PR template with the reviewer checklist
 ```
 
