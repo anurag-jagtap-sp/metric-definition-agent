@@ -41,7 +41,7 @@ class Settings(BaseSettings):
     bigquery_project: str | None = None
     bigquery_datasets: CsvList = Field(default_factory=list)
 
-    state_db_path: Path = REPO_ROOT / "data" / "state.db"
+    state_database_url: str | None = None
 
     @field_validator("confluence_spaces", "confluence_labels", "bigquery_datasets", mode="before")
     @classmethod

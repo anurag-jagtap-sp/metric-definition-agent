@@ -9,6 +9,7 @@ dependencies = [
     "dbt-core>=1.8",
     "dbt-duckdb>=1.8",
     "dbt-metricflow>=0.7",
+    "psycopg[binary]>=3.2",
     "pydantic>=2.7",
     "pydantic-settings>=2.7",
     "pyyaml>=6.0",

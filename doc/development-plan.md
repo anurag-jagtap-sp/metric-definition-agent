@@ -102,7 +102,7 @@ flowchart LR
 | HTML to markdown | `markdownify`, `BeautifulSoup` |
 | SOP parsing | `docling` |
 | Embeddings | Gemini embedding model via `google-genai` |
-| State store | Cloud SQL for PostgreSQL (`adk-ai-interns`) with `pgvector` |
+| State store | PostgreSQL 18 with `pgvector`: local now, Cloud SQL (`adk-ai-interns`) once enabled |
 | Keyword search | PostgreSQL full-text search (`tsvector`) |
 
 **Exit criteria:**
@@ -239,7 +239,7 @@ BigQuery is the warehouse. DuckDB is used only for local development and unit te
 | Sources | `atlassian-python-api`, `markdownify`, `docling` |
 | Layer 1: authoring | GitHub, dbt project with MetricFlow YAML, Pydantic, `ruamel.yaml`, PyGithub, CODEOWNERS, branch protection |
 | Layer 2: runtime | `semantic_manifest.json`, MetricFlow, DuckDB and BigQuery, NetworkX DAG, ADK metric tools, FastAPI |
-| State store | Cloud SQL for PostgreSQL + `pgvector` (keyword search with `tsvector`) |
+| State store | PostgreSQL 18 + `pgvector` (keyword search with `tsvector`); local now, Cloud SQL once enabled |
 | CI/CD | GitHub Actions: schema, citation, compile, data checks, reconciliation |
 | Review UI | GitHub PRs |
 
@@ -333,7 +333,7 @@ These phases are out of scope for the POC. Bring them back when the trigger appl
 - POC data: only the synthetic dataset `adk-ai-interns.salesforce_arr_demo` (four Salesforce-shaped tables, generated without reading warehouse rows). Reconciliation against real reported figures is out of scope for the POC.
 - Google services: everything runs in the GCP project `adk-ai-interns`, as the service account `adk-training-app@adk-ai-interns.iam.gserviceaccount.com`. Its existing roles are kept, including project-wide `storage.admin` and access to all secrets (accepted risk). It also needs `roles/cloudsql.client` and `roles/cloudsql.instanceUser` for the state store.
 - Gemini access: Vertex AI in `adk-ai-interns`, the same project as BigQuery.
-- State store: Cloud SQL for PostgreSQL in `adk-ai-interns`, with `pgvector` and `tsvector` full-text search. It replaces SQLite, `sqlite-vec` and FTS5. The POC lead creates the instance.
+- State store: PostgreSQL with `pgvector` and `tsvector` full-text search. It replaces SQLite, `sqlite-vec` and FTS5. For now it runs on a local PostgreSQL 18 on the developer's machine, because Cloud SQL needs enablement that is not yet cleared. Data stays local until then. Once Cloud SQL is enabled, the POC lead creates the instance in `adk-ai-interns` and only `STATE_DATABASE_URL` changes.
 - Confluence: pages are ingested once through the Confluence REST API with an API token (read access of the token owner). The POC does not re-sync. The POC lead decided Confluence page text may be sent to Gemini through Vertex AI.
 - Bot account: a dedicated GitHub bot account with write access (not admin) opens PRs. It cannot approve or merge. The POC lead creates it, and its token is kept in Secret Manager.
 - Consumer agent: the FastAPI wrapper is required.
@@ -343,7 +343,7 @@ These phases are out of scope for the POC. Bring them back when the trigger appl
 **Open**
 - Domain owners for CODEOWNERS (currently the POC lead and Sushil on all paths; to be confirmed afterwards).
 - Formal security / data-governance sign-off for sending Confluence page text to Gemini (decided by the POC lead; no written sign-off yet).
-- Cloud SQL instance name and region (the instance does not exist yet).
+- Cloud SQL enablement (needed before the state store moves off the local machine), then instance name and region.
 - Whether prompt and response content is captured in traces (`OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT`).
 - How the FastAPI wrapper authenticates callers (Cloud Run IAM, Identity-Aware Proxy, or API keys).
 - Per-query `maximum_bytes_billed` cap, daily quota, and minimum group size.
